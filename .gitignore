@@ -1,0 +1,16 @@
+# ~/.config/nvim/.gitignore
+
+# Package manager folders (Lazy.nvim handles this locally)
+/lazy/
+/overlay/
+
+# Neovim runtime data
+*.swp
+*.swo
+undo/
+sessions/
+shada/
+
+# Plugin specific logs/data
+*.log
+avante.db
