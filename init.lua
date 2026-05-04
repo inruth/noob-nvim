@@ -92,7 +92,7 @@ require("lazy").setup({
     },
 
     -------------------------------------------------------------------
-    -- 3-B  Core & Productivity (NEON UI UPDATED)
+    -- 3-B  Core & Productivity
     -------------------------------------------------------------------
     {
         "folke/snacks.nvim",
@@ -258,7 +258,7 @@ require("lazy").setup({
 })
 
 -----------------------------------------------------------------------
--- 4.  Final UI Tweaks (NEON OVERRIDES APPLIED)
+-- 4.  Final UI Tweaks
 -----------------------------------------------------------------------
 vim.cmd.colorscheme("tokyonight-storm")
 
@@ -280,7 +280,7 @@ vim.api.nvim_create_autocmd({ "FileType" }, {
 
 
 ---------------------------------------------------------------------------
--- 6. Keybindings (ALL ORIGINAL LOGIC PRESERVED)
+-- 6. Keybindings
 ---------------------------------------------------------------------------
 local map = vim.keymap.set
 vim.g.mapleader = " "
@@ -307,7 +307,7 @@ map("n", "<Tab>", ":bnext<CR>", { desc = "Next buffer" })
 map("n", "<S-Tab>", ":bprevious<CR>", { desc = "Previous buffer" })
 
 ---------------------------------------------------------------------------
--- 6. Terminal Management (Logic for 1-9 PRESERVED)
+-- 6. Terminal Management
 ---------------------------------------------------------------------------
 for i = 1, 9 do
     map("n", "<leader>t" .. i, "<cmd>" .. i .. "ToggleTerm direction=float<CR>", { desc = "Terminal " .. i .. " (Float)" })
