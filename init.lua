@@ -1,3 +1,6 @@
+vim.g.mapleader = " "
+vim.g.maplocalleader = " "
+
 -----------------------------------------------------------------------
 -- 1.  Bootstrap Lazy.nvim
 -----------------------------------------------------------------------
@@ -23,13 +26,35 @@ vim.opt.rtp:prepend(lazypath)
 vim.opt.clipboard = "unnamedplus"
 vim.opt.termguicolors = true
 vim.opt.timeoutlen = 300
+vim.opt.number = true
+vim.opt.relativenumber = true
+vim.opt.ignorecase = true
+vim.opt.smartcase = true
+vim.opt.undofile = true
+vim.opt.signcolumn = "yes"
+vim.opt.scrolloff = 8
 
 vim.tbl_flatten = vim.tbl_flatten or function(t)
 	return vim.iter(t):flatten():totable()
 end
 
-vim.keymap.set('n', 'p', 'p`[v`]=', { noremap = true, silent = true })
-vim.keymap.set('n', 'P', 'P`[v`]=', { noremap = true, silent = true })
+-- nvim-treesitter calls vim.list.unique, which only exists in Neovim 0.12+
+vim.list = vim.list or {
+	unique = function(t)
+		local seen, n = {}, 0
+		for i = 1, #t do
+			local v = t[i]
+			t[i] = nil
+			if not seen[v] then
+				seen[v] = true
+				n = n + 1
+				t[n] = v
+			end
+		end
+		return t
+	end,
+}
+
 vim.keymap.set("n", "<leader>sf", function() Snacks.picker.files({ hidden = true }) end, { desc = "Search Files" })
 
 -----------------------------------------------------------------------
@@ -169,14 +194,31 @@ require("lazy").setup({
 
 	{ "nvim-lualine/lualine.nvim",         opts = { style = "storm", transparent = true } },
 	{ "williamboman/mason.nvim",           build = ":MasonUpdate",                        opts = {} },
-	{ "williamboman/mason-lspconfig.nvim", dependencies = "mason.nvim",                   opts = {} },
-	{ "neovim/nvim-lspconfig",             event = "VeryLazy" },
-	{ "hrsh7th/cmp-nvim-lsp",              event = "InsertEnter" },
-	{ "hrsh7th/nvim-cmp",                  event = "InsertEnter" },
+	{
+		"williamboman/mason-lspconfig.nvim",
+		dependencies = { "mason.nvim", "neovim/nvim-lspconfig" },
+		opts = { ensure_installed = { "lua_ls", "pyright", "ts_ls" } },
+	},
+	{
+		"saghen/blink.cmp",
+		version = "1.*", -- Release tags ship a prebuilt fuzzy binary
+		opts = {
+			keymap = { preset = "default" },
+			sources = { default = { "lsp", "path", "snippets", "buffer" } },
+		},
+	},
+	{ "lewis6991/gitsigns.nvim", event = { "BufReadPre", "BufNewFile" }, opts = {} },
 
 	{
 		"stevearc/conform.nvim",
-		event = "BufWritePre",
+		cmd = "ConformInfo",
+		keys = {
+			{
+				"<leader>f",
+				function() require("conform").format({ async = true, lsp_format = "fallback" }) end,
+				desc = "Format buffer",
+			},
+		},
 		config = function()
 			require("conform").setup({
 				formatters_by_ft = {
@@ -188,11 +230,7 @@ require("lazy").setup({
 					markdown = { "prettier" },
 					yaml = { "prettier" },
 				},
-				format_on_save = { timeout_ms = 2000, lsp_fallback = true },
 			})
-			vim.keymap.set("n", "<leader>f", function()
-				require("conform").format({ async = true, lsp_fallback = true })
-			end, { desc = "Format buffer" })
 		end,
 	},
 
@@ -207,7 +245,6 @@ require("lazy").setup({
 				override = {
 					["vim.lsp.util.convert_input_to_markdown_lines"] = true,
 					["vim.lsp.util.stylize_markdown"] = true,
-					["cmp.entry.get_documentation"] = true,
 				},
 			},
 			presets = {
@@ -220,18 +257,16 @@ require("lazy").setup({
 
 	{
 		"nvim-treesitter/nvim-treesitter",
+		lazy = false,
 		build = ":TSUpdate",
-		event = "VeryLazy",
 		config = function()
-			-- Note: Using correct .configs setup
-			require("nvim-treesitter.config").setup({
-				ensure_installed = {
-					"lua", "vim", "vimdoc", "bash", "markdown", "markdown_inline",
-					"html", "javascript", "typescript", "tsx", "css", "json",
-					"yaml", "python", "go", "rust", "java", "c", "cpp", "regex", "norg",
-				},
-				highlight = { enable = true, additional_vim_regex_highlighting = false },
-				indent = { enable = true },
+			require("nvim-treesitter").install({
+				"lua", "vim", "vimdoc", "bash", "markdown", "markdown_inline",
+				"html", "javascript", "typescript", "tsx", "css", "json",
+				"yaml", "python", "go", "rust", "java", "c", "cpp", "regex",
+			})
+			vim.api.nvim_create_autocmd("FileType", {
+				callback = function() pcall(vim.treesitter.start) end,
 			})
 		end,
 	},
@@ -263,11 +298,6 @@ for type, icon in pairs(signs) do
 	vim.fn.sign_define(hl, { text = icon, texthl = hl, numhl = "" })
 end
 
-vim.api.nvim_create_autocmd({ "FileType" }, {
-	pattern = { "markdown" },
-	callback = function() vim.treesitter.start() end,
-})
-
 vim.api.nvim_create_autocmd("BufWritePost", {
 	pattern = "*.py",
 	callback = function()
@@ -282,8 +312,6 @@ vim.api.nvim_create_autocmd("BufWritePost", {
 -- 6. Keybindings (ALL ORIGINAL LOGIC PRESERVED)
 ---------------------------------------------------------------------------
 local map = vim.keymap.set
-vim.g.mapleader = " "
-vim.g.maplocalleader = " "
 
 map("i", "jk", "<Esc>", { desc = "Exit insert mode" })
 map("i", "kj", "<Esc>", { desc = "Exit insert mode" })
@@ -302,8 +330,12 @@ map("n", "<A-k>", ":m .-2<CR>==", { desc = "Move line up" })
 map("v", "<A-j>", ":m '>+1<CR>gv=gv", { desc = "Move selection down" })
 map("v", "<A-k>", ":m '<-2<CR>gv=gv", { desc = "Move selection up" })
 map("n", "<leader>nh", ":nohlsearch<CR>", { desc = "Clear search highlights" })
-map("n", "<Tab>", ":bnext<CR>", { desc = "Next buffer" })
-map("n", "<S-Tab>", ":bprevious<CR>", { desc = "Previous buffer" })
+map("n", "<S-l>", ":bnext<CR>", { desc = "Next buffer" })
+map("n", "<S-h>", ":bprevious<CR>", { desc = "Previous buffer" })
+map("n", "<leader>/", function() Snacks.picker.grep() end, { desc = "Search text in project" })
+map("n", "<leader>e", function() Snacks.explorer() end, { desc = "File tree" })
+map("n", "<leader>ss", function() Snacks.picker.lsp_symbols() end, { desc = "Symbols in file" })
+map("n", "gd", function() Snacks.picker.lsp_definitions() end, { desc = "Go to definition" })
 
 ---------------------------------------------------------------------------
 -- 6. Terminal Management (Logic for 1-9 PRESERVED)
