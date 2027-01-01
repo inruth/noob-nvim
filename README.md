@@ -101,7 +101,7 @@ AI suggestions, chat and fix notes use only the Ollama on your computer. Things 
 ## Good to know
 
 - **Saving can run Python files:** if `build123d` appears in the first 15 lines of a `.py` file, saving the file runs it with `python`. This updates a 3D model viewer. Remove the `BufWritePost` block in `init.lua` if you don't want it.
-- **FastFont** switches the terminal to a fast-reading font in Markdown, text and org files. To use it, install the `Fast_Serif` font, or set `reading_font` in `init.lua` to another installed font (none is included here, and Fast_Serif's original download page is gone). Then run `:FastFontSetupTerm` once in WezTerm or Kitty and restart the terminal. In WezTerm the command adds its code to the end of `~/.wezterm.lua`; if your file ends with `return config`, move that line back to the end. To turn FastFont off, remove the `require("fastfont")` block in `init.lua`.
+- **FastFont** switches the terminal to a fast-reading font in Markdown, text and org files. To use it, install the `Fast_Serif` font, or set `reading_font` in `init.lua` to another installed font (none is included here, and Fast_Serif's original download page is gone). Then run `:FastFontSetupTerm` once in WezTerm. It adds a few lines to your WezTerm config and saves the old version next to it as `.fastfont-backup`. Only WezTerm has been tested. To turn FastFont off, remove the `require("fastfont")` block in `init.lua`.
 
 ## Files
 

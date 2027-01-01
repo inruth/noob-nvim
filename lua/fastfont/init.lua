@@ -24,6 +24,75 @@ local function b64_encode(data)
 end)..({ '', '==', '=' })[#data%3+1])
 end
 
+-- An empty font name tells the hook to go back to the terminal's own font
+local function send_wezterm(font)
+	io.stdout:write("\x1b]1337;SetUserVar=FastFontMode=" .. b64_encode(font) .. "\x07")
+	io.stdout:flush()
+end
+
+local function in_wezterm()
+	return (os.getenv("TERM_PROGRAM") or ""):lower() == "wezterm"
+end
+
+local WEZTERM_HOOK = [[
+-- [FastFont.nvim Auto-Generated Hook]
+do
+	local wezterm = require 'wezterm'
+	wezterm.on('user-var-changed', function(window, pane, name, value)
+		if name ~= 'FastFontMode' then return end
+		local overrides = window:get_config_overrides() or {}
+		if value ~= '' then
+			overrides.font = wezterm.font_with_fallback { value, 'JetBrainsMono Nerd Font' }
+		else
+			overrides.font = nil
+		end
+		window:set_config_overrides(overrides)
+	end)
+end
+]]
+
+local function wezterm_config_path()
+	local env = os.getenv("WEZTERM_CONFIG_FILE")
+	if env and env ~= "" then return env end
+	local home = vim.fn.expand("~/.wezterm.lua")
+	local xdg = vim.fn.expand("~/.config/wezterm/wezterm.lua")
+	if vim.fn.filereadable(home) == 0 and vim.fn.filereadable(xdg) == 1 then return xdg end
+	return home
+end
+
+-- Puts the hook above the final `return`, since Lua allows nothing after it
+local function install_wezterm_hook()
+	local path = wezterm_config_path()
+	if vim.fn.filereadable(path) == 0 then
+		return vim.notify("FastFont: No WezTerm config found at " .. path, vim.log.levels.ERROR)
+	end
+	local lines = vim.fn.readfile(path)
+	local ret
+	for i, line in ipairs(lines) do
+		if line:find("FastFontMode", 1, true) then
+			return vim.notify("FastFont: Hook is already installed in " .. path, vim.log.levels.INFO)
+		end
+		if line:find("^return%f[^%w_]") then ret = i end
+	end
+	if not ret then
+		return vim.notify("FastFont: No top-level `return` in " .. path .. ", nothing changed", vim.log.levels.ERROR)
+	end
+
+	local new = vim.list_slice(lines, 1, ret - 1)
+	vim.list_extend(new, vim.split(WEZTERM_HOOK, "\n"))
+	vim.list_extend(new, vim.list_slice(lines, ret))
+	local ok, err = loadstring(table.concat(new, "\n"))
+	if not ok then
+		return vim.notify("FastFont: Could not add the hook, nothing changed: " .. err, vim.log.levels.ERROR)
+	end
+
+	local backup = path .. ".fastfont-backup"
+	if vim.fn.writefile(lines, backup) ~= 0 or vim.fn.writefile(new, path) ~= 0 then
+		return vim.notify("FastFont: Could not write " .. path, vim.log.levels.ERROR)
+	end
+	vim.notify("FastFont: Hook added to " .. path .. " (old version: " .. backup .. ")", vim.log.levels.INFO)
+end
+
 local function set_font_mode(is_reading, config)
 	local term = os.getenv("TERM_PROGRAM")
 
@@ -33,8 +102,7 @@ local function set_font_mode(is_reading, config)
 
 	-- WezTerm
 	elseif term and term:lower() == "wezterm" then
-		local val = is_reading and config.reading_font or config.coding_font
-		io.stdout:write("\x1b]1337;SetUserVar=FastFontMode=" .. b64_encode(val) .. "\x07")
+		send_wezterm(is_reading and config.reading_font or config.coding_font)
 
 	-- Kitty
 	elseif term == "kitty" then
@@ -51,43 +119,7 @@ function M.setup(user_opts)
 		local term = os.getenv("TERM_PROGRAM")
 
 		if term and term:lower() == "wezterm" then
-			local wez_path = vim.fn.expand("~/.wezterm.lua")
-			-- 1. Check if it's already installed
-			local f_read = io.open(wez_path, "r")
-			local content = f_read and f_read:read("*a") or ""
-			if f_read then f_read:close() end
-
-			if content:find("FastFontMode") then
-				vim.notify("FastFont: Hook is already installed in wezterm.lua", vim.log.levels.INFO)
-				return
-			end
-
-			-- 2. Append the hook if not found
-			local f_write = io.open(wez_path, "a")
-			if f_write then
-				local hook = [[
-
--- [FastFont.nvim Auto-Generated Hook]
-wezterm.on('user-var-changed', function(window, pane, name, value)
-	wezterm.log_info("SIGNAL RECEIVED: " .. name .. " -> " .. value)
-	if name == 'FastFontMode' then
-		local overrides = window:get_config_overrides() or {}
-		if value ~= 'coding' and value ~= '' then
-			overrides.font = wezterm.font(value)
-		else
-			overrides.font = nil 
-		end
-		window:set_config_overrides(overrides)
-		wezterm.log_info("Font override applied!")
-	end
-end)
-]]
-				f_write:write(hook)
-				f_write:close()
-				vim.notify("FastFont: Hook successfully added! Please restart WezTerm.", vim.log.levels.INFO)
-			else
-				vim.notify("FastFont: Could not open ~/.wezterm.lua for writing", vim.log.levels.ERROR)
-			end
+			install_wezterm_hook()
 
 		elseif term == "kitty" then
 			local kitty_path = vim.fn.expand("~/.config/kitty/kitty.conf")
@@ -124,6 +156,20 @@ end)
 			set_font_mode(is_reading_file, config)
 		end,
 	})
+
+	if in_wezterm() then
+		vim.api.nvim_create_autocmd({ "VimLeave", "VimSuspend" }, {
+			group = group,
+			callback = function() send_wezterm("") end,
+			desc = "Give the shell its own font back",
+		})
+		vim.api.nvim_create_autocmd("VimResume", {
+			group = group,
+			callback = function()
+				set_font_mode(vim.tbl_contains(config.filetypes, vim.bo.filetype), config)
+			end,
+		})
+	end
 end
 
 return M
