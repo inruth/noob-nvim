@@ -1,3 +1,9 @@
+-- No plugin here uses these providers; turning them off also clears their :checkhealth warnings
+vim.g.loaded_python3_provider = 0
+vim.g.loaded_node_provider = 0
+vim.g.loaded_perl_provider = 0
+vim.g.loaded_ruby_provider = 0
+
 vim.g.mapleader = " "
 vim.g.maplocalleader = " "
 
@@ -239,9 +245,10 @@ require("lazy").setup({
 
 	-- FASTFONT PLUGIN
 	{
-		"inruth/FastFont---nvim-integration",
-		-- Not publicly available: skipped unless it is already installed
-		enabled = vim.fn.isdirectory(vim.fn.stdpath("data") .. "/lazy/FastFont---nvim-integration") == 1,
+		-- Local copy outside lazy's own folder, so lazy never tries to fetch it: the GitHub repo is unavailable
+		dir = vim.fn.stdpath("data") .. "/local/FastFont---nvim-integration",
+		-- Skipped unless the copy exists
+		enabled = vim.fn.isdirectory(vim.fn.stdpath("data") .. "/local/FastFont---nvim-integration") == 1,
 		opts = {
 			-- Customize these to match your exact font names
 			filetypes = { "markdown", "text", "org" },
