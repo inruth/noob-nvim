@@ -107,7 +107,7 @@ require("fixnotes").setup({ ollama = ollama })
 require("fastfont").setup({
 	-- Customize these to match your exact font names
 	filetypes = { "markdown", "text", "org" },
-	reading_font = "Fast_Serif",
+	reading_font = { "Fast_Serif", "Fast_Mono" }, -- the first installed one is used
 	coding_font = "JetBrainsMono Nerd Font",
 })
 

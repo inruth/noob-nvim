@@ -101,7 +101,7 @@ AI suggestions, chat and fix notes use only the Ollama on your computer. Things 
 ## Good to know
 
 - **Saving can run Python files:** if `build123d` appears in the first 15 lines of a `.py` file, saving the file runs it with `python`. This updates a 3D model viewer. Remove the `BufWritePost` block in `init.lua` if you don't want it.
-- **FastFont** switches the terminal to a fast-reading font in Markdown, text and org files. To use it, install the `Fast_Serif` font, or set `reading_font` in `init.lua` to another installed font (none is included here, and Fast_Serif's original download page is gone). Then run `:FastFontSetupTerm` once in WezTerm. It adds a few lines to your WezTerm config and saves the old version next to it as `.fastfont-backup`. Only WezTerm has been tested. To turn FastFont off, remove the `require("fastfont")` block in `init.lua`.
+- **FastFont** switches the terminal to a fast-reading font in Markdown, text and org files. To set it up, run `:FastFontSetupTerm` once in WezTerm, then restart WezTerm and Neovim. On Linux this installs the included `Fast_Mono` font, and it adds a few lines to your WezTerm config (the old version is saved next to it as `.fastfont-backup`). If you have `Fast_Serif`, that is used instead; it isn't included because its license doesn't allow it. Without the setup, or in another terminal, your font stays as it is. To turn FastFont off, remove the `require("fastfont")` block in `init.lua`.
 
 ## Files
 
@@ -110,9 +110,11 @@ AI suggestions, chat and fix notes use only the Ollama on your computer. Things 
 | `init.lua` | Options, plugins and keys |
 | `lua/fixnotes.lua` | Fix notes lookup |
 | `lua/fastfont/init.lua` | Reading font switcher |
+| `fonts/` | `Fast_Mono` and its license |
+| `wezterm.lua` | My WezTerm settings, as an optional example. Neovim doesn't read it; to use it, copy it to `~/.wezterm.lua` |
 | `lazy-lock.json` | Exact plugin versions |
 | `dashboard.png` | Start screen picture |
 
 ## License
 
-[MIT](LICENSE). The plugins it downloads have their own licenses.
+[MIT](LICENSE), except `fonts/Fast_Mono.ttf`, which is under the [SIL Open Font License](fonts/OFL.txt). The plugins it downloads have their own licenses.

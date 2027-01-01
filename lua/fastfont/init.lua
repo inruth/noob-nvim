@@ -3,7 +3,7 @@ local M = {}
 -- Define default configurations
 local defaults = {
 	filetypes = { "markdown", "text", "org" },
-	reading_font = "Fast_Serif",
+	reading_font = { "Fast_Serif", "Fast_Mono" }, -- the first installed one is used
 	coding_font = "JetBrainsMono Nerd Font",
 	gui_reading_font = "Fast_Serif:h14",
 	gui_coding_font = "JetBrainsMono Nerd Font:h12",
@@ -22,6 +22,19 @@ local function b64_encode(data)
 	for i=1,6 do c=c+(x:sub(i,i)=='1' and 2^(6-i) or 0) end
 	return b:sub(c+1,c+1)
 end)..({ '', '==', '=' })[#data%3+1])
+end
+
+-- Picks the first installed font; nil if none is. Without fc-list it trusts the first name.
+local function pick_font(names)
+	names = type(names) == "table" and names or { names }
+	if vim.fn.executable("fc-list") == 0 then return names[1] end
+	local installed = {}
+	for _, line in ipairs(vim.fn.systemlist({ "fc-list", ":", "family" })) do
+		for family in line:gmatch("[^,]+") do installed[vim.trim(family)] = true end
+	end
+	for _, name in ipairs(names) do
+		if installed[name] then return name end
+	end
 end
 
 -- An empty font name tells the hook to go back to the terminal's own font
@@ -60,11 +73,30 @@ local function wezterm_config_path()
 	return home
 end
 
+-- Copies the bundled Fast_Mono to the user's fonts (Linux), so there is always a reading font
+local function install_bundled_font()
+	if vim.fn.has("linux") == 0 or pick_font("Fast_Mono") then return end
+	local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h:h")
+	local dir = (os.getenv("XDG_DATA_HOME") or vim.fn.expand("~/.local/share")) .. "/fonts"
+	vim.fn.mkdir(dir, "p")
+	local ok, err = vim.uv.fs_copyfile(root .. "/fonts/Fast_Mono.ttf", dir .. "/Fast_Mono.ttf")
+	if not ok then
+		return vim.notify("FastFont: Could not install Fast_Mono: " .. err, vim.log.levels.ERROR)
+	end
+	if vim.fn.executable("fc-cache") == 1 then vim.fn.system({ "fc-cache", dir }) end
+	vim.notify("FastFont: Installed Fast_Mono. Restart WezTerm and Neovim.", vim.log.levels.INFO)
+end
+
 -- Puts the hook above the final `return`, since Lua allows nothing after it
 local function install_wezterm_hook()
 	local path = wezterm_config_path()
 	if vim.fn.filereadable(path) == 0 then
-		return vim.notify("FastFont: No WezTerm config found at " .. path, vim.log.levels.ERROR)
+		local new = "local wezterm = require 'wezterm'\nlocal config = wezterm.config_builder()\n\n"
+			.. WEZTERM_HOOK .. "\nreturn config"
+		if vim.fn.writefile(vim.split(new, "\n"), path) ~= 0 then
+			return vim.notify("FastFont: Could not write " .. path, vim.log.levels.ERROR)
+		end
+		return vim.notify("FastFont: Created " .. path, vim.log.levels.INFO)
 	end
 	local lines = vim.fn.readfile(path)
 	local ret
@@ -102,11 +134,15 @@ local function set_font_mode(is_reading, config)
 
 	-- WezTerm
 	elseif term and term:lower() == "wezterm" then
-		send_wezterm(is_reading and config.reading_font or config.coding_font)
+		if not config.picked then
+			config.picked = { reading = pick_font(config.reading_font), coding = pick_font(config.coding_font) }
+		end
+		send_wezterm((is_reading and config.picked.reading or config.picked.coding) or "")
 
 	-- Kitty
 	elseif term == "kitty" then
-		local font = is_reading and config.reading_font or config.coding_font
+		local font = pick_font(is_reading and config.reading_font or config.coding_font)
+		if not font then return end
 		os.execute("kitty @ set-font-family '" .. font .. "'")
 	end
 end
@@ -119,6 +155,7 @@ function M.setup(user_opts)
 		local term = os.getenv("TERM_PROGRAM")
 
 		if term and term:lower() == "wezterm" then
+			install_bundled_font()
 			install_wezterm_hook()
 
 		elseif term == "kitty" then
