@@ -1,6 +1,6 @@
 # ~/.config/nvim/.gitignore
 
-# Package manager folders (Lazy.nvim handles this locally)
+# Package manager folders
 /lazy/
 /overlay/
 
