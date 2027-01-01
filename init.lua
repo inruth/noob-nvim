@@ -64,13 +64,14 @@ vim.keymap.set("n", "<leader>sf", function() Snacks.picker.files({ hidden = true
 
 -- Local model shared by minuet and CodeCompanion. Ollama reloads the model (~4 s)
 -- whenever num_ctx changes, so every request has to use the same value.
-local ollama = { url = "http://localhost:11434", model = "qwen2.5-coder:3b", num_ctx = 16384, used = false }
+local ollama = { url = "http://localhost:11434", model = "qwen2.5-coder:3b", num_ctx = 16384, used = {} }
 
 -- Request without a prompt: loads the model, or unloads it with keep_alive = 0
-function ollama.load(keep_alive)
-	ollama.used = true
+function ollama.load(keep_alive, model)
+	model = model or ollama.model
+	ollama.used[model] = true
 	local body = vim.json.encode({
-		model = ollama.model,
+		model = model,
 		keep_alive = keep_alive,
 		options = { num_ctx = ollama.num_ctx },
 	})
@@ -79,19 +80,22 @@ end
 
 vim.api.nvim_create_autocmd("User", {
 	pattern = "CodeCompanionRequestStarted",
-	callback = function() ollama.used = true end,
+	callback = function() ollama.used[ollama.model] = true end,
 })
 vim.api.nvim_create_autocmd("VimLeavePre", {
 	callback = function()
-		if not ollama.used then return end
+		if not next(ollama.used) then return end
 		-- A request still running would keep the model loaded after the unload
 		for _, pid in ipairs(vim.api.nvim_get_proc_children(vim.fn.getpid())) do
 			if (vim.api.nvim_get_proc(pid) or {}).name == "curl" then vim.uv.kill(pid, "sigterm") end
 		end
-		ollama.load(0)
+		for _, model in ipairs(vim.tbl_keys(ollama.used)) do ollama.load(0, model) end
 	end,
-	desc = "Unload the local model on exit",
+	desc = "Unload the local models on exit",
 })
+
+-- Adds matching notes from ~/notes/fixes to CodeCompanion chats
+require("fixnotes").setup({ ollama = ollama })
 
 -----------------------------------------------------------------------
 -- 3.  All plugins + config
@@ -236,6 +240,8 @@ require("lazy").setup({
 	-- FASTFONT PLUGIN
 	{
 		"inruth/FastFont---nvim-integration",
+		-- Not publicly available: skipped unless it is already installed
+		enabled = vim.fn.isdirectory(vim.fn.stdpath("data") .. "/lazy/FastFont---nvim-integration") == 1,
 		opts = {
 			-- Customize these to match your exact font names
 			filetypes = { "markdown", "text", "org" },
@@ -398,6 +404,8 @@ map("n", "<S-l>", ":bnext<CR>", { desc = "Next buffer" })
 map("n", "<S-h>", ":bprevious<CR>", { desc = "Previous buffer" })
 map("n", "<leader>/", function() Snacks.picker.grep() end, { desc = "Search text in project" })
 map("n", "<leader>e", function() Snacks.explorer() end, { desc = "File tree" })
+map("n", "<leader>nf", function() require("fixnotes").new() end, { desc = "New fix note" })
+map("n", "<leader>ns", function() require("fixnotes").search() end, { desc = "Search fix notes" })
 map("n", "<leader>ss", function() Snacks.picker.lsp_symbols() end, { desc = "Symbols in file" })
 map("n", "gd", function() Snacks.picker.lsp_definitions() end, { desc = "Go to definition" })
 
