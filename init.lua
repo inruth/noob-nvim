@@ -31,6 +31,11 @@ vim.opt.relativenumber = true
 vim.opt.ignorecase = true
 vim.opt.smartcase = true
 vim.opt.undofile = true
+-- Saved undo is unencrypted, so keep files that usually hold secrets out of it
+vim.api.nvim_create_autocmd({ "BufReadPre", "BufNewFile", "BufFilePost" }, {
+	pattern = { ".env", ".env.*", "*.env", "*.pem", "*.key", "id_rsa*", "id_ed25519*", "*credentials*", "*secret*", ".netrc", ".npmrc", ".pypirc" },
+	callback = function() vim.opt_local.undofile = false end,
+})
 vim.opt.signcolumn = "yes"
 vim.opt.scrolloff = 8
 
@@ -175,31 +180,6 @@ require("lazy").setup({
 			vim.ui.select = function(...) return require("snacks").picker.select(...) end
 		end,
 	},
-	{
-		"zbirenbaum/copilot.lua",
-		cmd = "Copilot",
-		opts = {
-			suggestion = {
-				enabled = true,
-				auto_trigger = false,
-				keymap = { accept = "<M-c>" }, --alt+c (alt+l belongs to minuet)
-			},
-			panel = { enabled = true },
-			filetypes = {
-				yaml = false,
-				markdown = true,
-				help = false,
-				gitcommit = false,
-				gitrebase = false,
-				hgcommit = false,
-				svn = false,
-				cvs = false,
-				["."] = false,
-				["*"] = true,
-			}
-		}
-	},
-
 	-- LOCAL SUGGESTIONS (Ollama, nothing leaves this machine)
 	{
 		"milanglacier/minuet-ai.nvim",
