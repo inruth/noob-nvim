@@ -57,6 +57,37 @@ vim.list = vim.list or {
 
 vim.keymap.set("n", "<leader>sf", function() Snacks.picker.files({ hidden = true }) end, { desc = "Search Files" })
 
+-- Local model shared by minuet and CodeCompanion. Ollama reloads the model (~4 s)
+-- whenever num_ctx changes, so every request has to use the same value.
+local ollama = { url = "http://localhost:11434", model = "qwen2.5-coder:3b", num_ctx = 16384, used = false }
+
+-- Request without a prompt: loads the model, or unloads it with keep_alive = 0
+function ollama.load(keep_alive)
+	ollama.used = true
+	local body = vim.json.encode({
+		model = ollama.model,
+		keep_alive = keep_alive,
+		options = { num_ctx = ollama.num_ctx },
+	})
+	vim.system({ "curl", "-s", "--noproxy", "*", "-d", body, ollama.url .. "/api/generate" }, { detach = true })
+end
+
+vim.api.nvim_create_autocmd("User", {
+	pattern = "CodeCompanionRequestStarted",
+	callback = function() ollama.used = true end,
+})
+vim.api.nvim_create_autocmd("VimLeavePre", {
+	callback = function()
+		if not ollama.used then return end
+		-- A request still running would keep the model loaded after the unload
+		for _, pid in ipairs(vim.api.nvim_get_proc_children(vim.fn.getpid())) do
+			if (vim.api.nvim_get_proc(pid) or {}).name == "curl" then vim.uv.kill(pid, "sigterm") end
+		end
+		ollama.load(0)
+	end,
+	desc = "Unload the local model on exit",
+})
+
 -----------------------------------------------------------------------
 -- 3.  All plugins + config
 -----------------------------------------------------------------------
@@ -73,23 +104,24 @@ require("lazy").setup({
 			"echasnovski/mini.icons",
 		},
 		opts = {
-			strategies = {
-				chat = { adapter = "gemini" },
-				inline = { adapter = "gemini" },
+			interactions = {
+				background = { adapter = "ollama" },
+				chat = { adapter = "ollama" },
+				inline = { adapter = "ollama" },
+				cmd = { adapter = "ollama" },
 			},
 			adapters = {
-				gemini = function()
-					return require("codecompanion.adapters").extend("gemini", {
-						env = {
-							api_key = "GEMINI_API_KEY", -- Ensure this is exported in your shell
-						},
-						schema = {
-							model = {
-								default = "gemini-2.5-pro",
+				http = {
+					ollama = function()
+						return require("codecompanion.adapters").extend("ollama", {
+							env = { url = ollama.url }, -- the default follows $OLLAMA_HOST, which may be remote
+							schema = {
+								model = { default = ollama.model },
+								num_ctx = { default = ollama.num_ctx },
 							},
-						},
-					})
-				end,
+						})
+					end,
+				},
 			},
 		},
 		keys = {
@@ -146,12 +178,11 @@ require("lazy").setup({
 	{
 		"zbirenbaum/copilot.lua",
 		cmd = "Copilot",
-		event = "InsertEnter",
 		opts = {
 			suggestion = {
 				enabled = true,
-				auto_trigger = true,
-				keymap = { accept = "<M-l>" }, --alt+l
+				auto_trigger = false,
+				keymap = { accept = "<M-c>" }, --alt+c (alt+l belongs to minuet)
 			},
 			panel = { enabled = true },
 			filetypes = {
@@ -167,6 +198,59 @@ require("lazy").setup({
 				["*"] = true,
 			}
 		}
+	},
+
+	-- LOCAL SUGGESTIONS (Ollama, nothing leaves this machine)
+	{
+		"milanglacier/minuet-ai.nvim",
+		dependencies = { "nvim-lua/plenary.nvim" },
+		event = "InsertEnter",
+		opts = {
+			provider = "openai_fim_compatible",
+			n_completions = 1,
+			context_window = 4000, -- characters
+			debounce = 150,
+			throttle = 0, -- a throttle drops the last keystrokes; debounce already limits requests
+			request_timeout = 15, -- the first request waits for the model to load
+			notify = false, -- stay silent when Ollama is down
+			curl_extra_args = { "--noproxy", "*" },
+			virtualtext = {
+				show_on_completion_menu = true,
+				keymap = { accept = "<M-l>", accept_line = "<M-i>", next = "<M-n>", dismiss = "<M-e>" },
+			},
+			provider_options = {
+				openai_fim_compatible = {
+					name = "Ollama",
+					-- Native endpoint: /v1/completions cannot set num_ctx
+					end_point = ollama.url .. "/api/generate",
+					model = ollama.model,
+					api_key = "TERM", -- Ollama needs no key, but minuet wants a non-empty env var
+					optional = { options = { num_ctx = ollama.num_ctx, num_predict = 64, temperature = 0 } },
+					get_text_fn = { stream = function(json) return json.response end },
+					template = {
+						-- With an empty suffix Ollama answers like a chat instead of completing
+						suffix = function(_, after) return after ~= "" and after or "\n" end,
+					},
+				},
+			},
+		},
+		config = function(_, opts)
+			local preloaded = false
+			local function on_insert()
+				if vim.bo.buftype ~= "" then return end
+				if vim.b.minuet_virtual_text_auto_trigger == nil then
+					vim.b.minuet_virtual_text_auto_trigger = true
+				end
+				if not preloaded then
+					preloaded = true
+					ollama.load("5m")
+				end
+			end
+			-- Registered before setup() so the buffer is enabled when minuet's own InsertEnter runs
+			vim.api.nvim_create_autocmd("InsertEnter", { callback = on_insert })
+			require("minuet").setup(opts)
+			on_insert()
+		end,
 	},
 
 	-- FASTFONT PLUGIN
