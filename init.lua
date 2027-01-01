@@ -103,6 +103,14 @@ vim.api.nvim_create_autocmd("VimLeavePre", {
 -- Adds matching notes from ~/notes/fixes to CodeCompanion chats
 require("fixnotes").setup({ ollama = ollama })
 
+-- Switches the terminal to a fast-reading font in text files (lua/fastfont)
+require("fastfont").setup({
+	-- Customize these to match your exact font names
+	filetypes = { "markdown", "text", "org" },
+	reading_font = "Fast_Serif",
+	coding_font = "JetBrainsMono Nerd Font",
+})
+
 -----------------------------------------------------------------------
 -- 3.  All plugins + config
 -----------------------------------------------------------------------
@@ -241,21 +249,6 @@ require("lazy").setup({
 			require("minuet").setup(opts)
 			on_insert()
 		end,
-	},
-
-	-- FASTFONT PLUGIN
-	{
-		-- Local copy outside lazy's own folder, so lazy never tries to fetch it: the GitHub repo is unavailable
-		dir = vim.fn.stdpath("data") .. "/local/FastFont---nvim-integration",
-		-- Skipped unless the copy exists
-		enabled = vim.fn.isdirectory(vim.fn.stdpath("data") .. "/local/FastFont---nvim-integration") == 1,
-		opts = {
-			-- Customize these to match your exact font names
-			filetypes = { "markdown", "text", "org" },
-			reading_font = "Fast_Serif",
-			coding_font = "JetBrainsMono Nerd Font",
-		},
-		event = "BufEnter", -- Only load when opening a file to keep startup fast
 	},
 
 	-- SPACE COLORSCHEME
