@@ -6,11 +6,11 @@ A Neovim config for reading and changing code, with AI that runs on your own com
 
 ## What you need
 
-Used and tested on Linux with Neovim 0.11.6.
+Used and tested on Linux with Neovim 0.12.7.
 
 | Needed | For |
 |---|---|
-| Neovim 0.11 or newer | Everything (0.12 is what the syntax highlighting plugin officially supports) |
+| Neovim 0.12 (0.11.6 also worked) | Everything. Ubuntu's own package may be older, so check the [releases](https://github.com/neovim/neovim/releases) |
 | `git`, `curl` | Downloading plugins, talking to the local model |
 | A C compiler and the [`tree-sitter` CLI](https://github.com/tree-sitter/tree-sitter/tree/master/crates/cli) | Building syntax highlighting |
 | Node.js with `npm` | The Python and TypeScript language servers |
@@ -111,3 +111,7 @@ AI suggestions, chat and fix notes use only the Ollama on your computer. Things 
 | `lua/fixnotes.lua` | Fix notes lookup |
 | `lazy-lock.json` | Exact plugin versions |
 | `dashboard.png` | Start screen picture |
+
+## License
+
+[MIT](LICENSE). The plugins it downloads have their own licenses.

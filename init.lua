@@ -362,11 +362,12 @@ vim.api.nvim_set_hl(0, "SnacksDashboardHeader", { fg = "#BB9AF7", bold = true })
 vim.api.nvim_set_hl(0, "SnacksDashboardKey", { fg = "#00F0FF" })                 -- Cyan
 vim.api.nvim_set_hl(0, "SnacksDashboardDesc", { fg = "#FF007C" })                -- Pink
 
-local signs = { Error = " ", Warn = " ", Hint = " ", Info = " " }
-for type, icon in pairs(signs) do
-	local hl = "DiagnosticSign" .. type
-	vim.fn.sign_define(hl, { text = icon, texthl = hl, numhl = "" })
-end
+local severity = vim.diagnostic.severity
+vim.diagnostic.config({
+	signs = {
+		text = { [severity.ERROR] = "\u{f057} ", [severity.WARN] = "\u{f071} ", [severity.HINT] = "\u{f0eb} ", [severity.INFO] = "\u{f05a} " },
+	},
+})
 
 vim.api.nvim_create_autocmd("BufWritePost", {
 	pattern = "*.py",
