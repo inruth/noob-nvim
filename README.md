@@ -1,4 +1,4 @@
-# noob-nvim
+# local-ai-nvim
 
 A Neovim config for reading and changing code, with AI that runs on your own computer. Code suggestions, chat and a searchable collection of your own fixes all use a local model through [Ollama](https://ollama.com). The AI part is optional: without Ollama, the rest works as a normal editor.
 
@@ -27,7 +27,7 @@ Optional: `chafa` (the dashboard picture), `wl-copy` or `xclip` (system clipboar
    ```
 2. Clone this repo:
    ```sh
-   git clone https://github.com/inruth/noob-nvim ~/.config/nvim
+   git clone https://github.com/inruth/local-ai-nvim ~/.config/nvim
    ```
 3. Run `nvim` and wait. The first start downloads the plugins, builds syntax highlighting and installs the language servers. Restart Neovim when it finishes.
 4. For the local AI, install Ollama and download the two models (about 2.4 GB together):
