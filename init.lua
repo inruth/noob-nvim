@@ -45,6 +45,10 @@ vim.api.nvim_create_autocmd({ "BufReadPre", "BufNewFile", "BufFilePost" }, {
 vim.opt.signcolumn = "yes"
 vim.opt.scrolloff = 8
 
+-- Set to true to run a .py file with `python` on every save when build123d appears
+-- in its first 15 lines (updates a 3D viewer). Saving then executes the file.
+vim.g.build123d_run_on_save = false
+
 vim.tbl_flatten = vim.tbl_flatten or function(t)
 	return vim.iter(t):flatten():totable()
 end
@@ -70,7 +74,10 @@ vim.keymap.set("n", "<leader>sf", function() Snacks.picker.files({ hidden = true
 
 -- Local model shared by minuet and CodeCompanion. Ollama reloads the model (~4 s)
 -- whenever num_ctx changes, so every request has to use the same value.
-local ollama = { url = "http://localhost:11434", model = "qwen2.5-coder:3b", num_ctx = 16384, used = {} }
+local ollama = { url = "http://localhost:11434", model = "granite4.1:3b", num_ctx = 16384, used = {} }
+-- Ollama's Granite 4 templates have no place for a suffix, so for those models the
+-- fill-in-the-middle prompt is built here. Other models use their own template.
+ollama.raw_fim = ollama.model:find("granite4", 1, true) ~= nil
 
 -- Request without a prompt: loads the model, or unloads it with keep_alive = 0
 function ollama.load(keep_alive, model)
@@ -223,11 +230,18 @@ require("lazy").setup({
 					end_point = ollama.url .. "/api/generate",
 					model = ollama.model,
 					api_key = "TERM", -- Ollama needs no key, but minuet wants a non-empty env var
-					optional = { options = { num_ctx = ollama.num_ctx, num_predict = 64, temperature = 0 } },
+					optional = { raw = ollama.raw_fim, options = { num_ctx = ollama.num_ctx, num_predict = 64, temperature = 0 } },
 					get_text_fn = { stream = function(json) return json.response end },
 					template = {
+						prompt = function(before, after, opts)
+							local prompt = require("minuet.config").default_fim_template.prompt(before, after, opts)
+							if not ollama.raw_fim then return prompt end
+							return "<|fim_prefix|>" .. prompt .. "<|fim_suffix|>" .. (after ~= "" and after or "\n") .. "<|fim_middle|>"
+						end,
 						-- With an empty suffix Ollama answers like a chat instead of completing
-						suffix = function(_, after) return after ~= "" and after or "\n" end,
+						suffix = function(_, after)
+							if not ollama.raw_fim then return after ~= "" and after or "\n" end
+						end,
 					},
 				},
 			},
@@ -372,12 +386,13 @@ vim.diagnostic.config({
 vim.api.nvim_create_autocmd("BufWritePost", {
 	pattern = "*.py",
 	callback = function()
+		if vim.g.build123d_run_on_save ~= true then return end
 		local first_lines = table.concat(vim.api.nvim_buf_get_lines(0, 0, 15, false), "\n")
 		if string.find(first_lines, "build123d") then
 			vim.fn.jobstart({ "python", vim.fn.expand("%") })
 		end
 	end,
-	desc = "Push build123d geometry to standalone viewer on save"
+	desc = "Push build123d geometry to standalone viewer on save (off by default)"
 })
 ---------------------------------------------------------------------------
 -- 6. Keybindings (ALL ORIGINAL LOGIC PRESERVED)

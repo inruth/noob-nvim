@@ -365,8 +365,11 @@ local function attach(chat, notes, question)
 		local text, cut = clip(note.text)
 		local warning = mismatch(note.text, question)
 		lines[#lines + 1] = note.name .. (cut and " (too long, cut)" or "") .. (warning and "\n  " .. warning or "")
-		chat:add_context({ content = prompt(note, text, warning, #notes == 1) }, "fixnotes",
-			("<note>%s</note>%s"):format(note.name, cut and " (cut)" or ""), { path = note.path })
+		chat:add_context({ content = prompt(note, text, warning, #notes == 1) }, {
+			source = "fixnotes",
+			id = ("<note>%s</note>%s"):format(note.name, cut and " (cut)" or ""),
+			path = note.path,
+		})
 	end
 	if #lines > 0 then vim.notify("Fix notes attached:\n" .. table.concat(lines, "\n")) end
 end
